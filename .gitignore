@@ -1,0 +1,8 @@
+llama.cpp/
+models/
+out/
+*.img
+*.img.gz
+*.gguf
+.DS_Store
+__MACOSX/
