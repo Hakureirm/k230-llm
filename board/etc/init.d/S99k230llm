@@ -1,0 +1,36 @@
+#!/bin/sh
+# /etc/init.d/S99k230llm — auto-connect WiFi + start llama-server on boot.
+# Buildroot runs /etc/init.d/S* with "start" at boot (rcS). Installed 2026-05-27.
+WPA_CONF=/etc/wpa_supplicant.conf
+IFACE=wlan0
+MODEL=/root/bitcpm4-0.5b-q4_0.gguf
+
+start() {
+    echo "[k230llm] WiFi up on $IFACE ..."
+    /sbin/ip link set "$IFACE" up 2>/dev/null
+    /usr/sbin/wpa_supplicant -B -i "$IFACE" -D wext -c "$WPA_CONF"
+    i=0
+    while [ "$i" -lt 25 ]; do
+        /usr/sbin/wpa_cli -i "$IFACE" status 2>/dev/null | grep -q "wpa_state=COMPLETED" && break
+        sleep 1; i=$((i+1))
+    done
+    /sbin/udhcpc -i "$IFACE" -b
+    sleep 2
+    echo "[k230llm] IP: $(/sbin/ip -4 addr show "$IFACE" | grep -o 'inet [0-9.]*')"
+    echo "[k230llm] starting llama-server ..."
+    cd /root
+    /root/llama-server -m "$MODEL" --host 0.0.0.0 --port 8080 -t 1 -c 2048 \
+        --path /root/webui >/root/server.log 2>&1 &
+}
+
+stop() {
+    pkill -f llama-server 2>/dev/null
+    pkill wpa_supplicant 2>/dev/null
+}
+
+case "$1" in
+    start) start ;;
+    stop)  stop ;;
+    restart) stop; sleep 1; start ;;
+    *) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac
