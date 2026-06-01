@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build llama.cpp for K230 (01Studio, riscv64 RV64GCV + RVV 1.0) and deploy.
-# VERIFIED WORKING 2026-05-26 on Apple-Silicon Mac + OrbStack (Docker).
+# Tested on an Apple Silicon Mac with OrbStack (Docker).
 #
 # Why each choice (learned the hard way — see docs/agent/deployment-plan.md):
 #  * GCC 14 REQUIRED. GCC 13 lacks newer RVV intrinsics used by ggml's
