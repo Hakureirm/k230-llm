@@ -4,6 +4,8 @@ Run a ~0.5B ternary (1.58-bit) LLM entirely on the CPU of a **$10-class RISC-V e
 
 **[中文说明 →](README.zh.md)**
 
+For an experimental hybrid CPU/KPU build on K230 Ubuntu with GNNE and MMZ, see the [BitCPM4 KPU backend](kpu/README.md). The CPU instructions below are unchanged.
+
 ## What this is
 
 This project runs [**BitCPM4-0.5B**](https://huggingface.co/openbmb/BitCPM-CANN-0.5B-gguf) — a ternary-quantized (weights restricted to `{-1, 0, +1}`, ~1.58 bits/weight) 0.5B language model from OpenBMB/面壁智能 — on a **01Studio CanMV-K230** development board with only **1GB of RAM**, using [**llama.cpp**](https://github.com/ggml-org/llama.cpp) cross-compiled with RISC-V Vector (RVV) extensions.

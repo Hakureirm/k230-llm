@@ -1,0 +1,21 @@
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -1890,6 +1890,7 @@
+
+ /////////////////////////////////
+
++#include "kpu_hook.inc"
+ static void ggml_compute_forward(struct ggml_compute_params * params, struct ggml_tensor * tensor) {
+     GGML_ASSERT(params);
+
+@@ -1897,6 +1898,10 @@
+         return;
+     }
+
++#if defined(__linux__) && defined(__riscv)
++    if (native_project && params->nth==1 && tensor->op == GGML_OP_FLASH_ATTN_EXT && tiled_attn(tensor)) { return; }
++    if (kpu_try(params,tensor)) {ggml_compute_forward_mul_mat_scale(params,tensor);return;}
++#endif
+     // extra_buffer op?
+     if (ggml_cpu_extra_compute_forward(params, tensor)) {
+         if (tensor->op == GGML_OP_MUL_MAT) {
