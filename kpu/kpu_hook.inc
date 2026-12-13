@@ -65,9 +65,12 @@ static int kpu_try(struct ggml_compute_params *p, struct ggml_tensor *t) {
         quantize_row_q8_0((float *)((char *)x->data + i * x->nb[1]), q + i * (K / 32), K);
     int rc = native_project(id, n, q, t->data);
     if (rc) {
-        fprintf(stderr, "GNNE failed on %s (%d)\n", w->name, rc);
-        abort();
+        // Single stream: retire the backend and its fused cache together.
+        // GGML recomputes the entire output, including any partial tiles.
+        native_project = NULL;
+        fprintf(stderr, "GNNE failed on %s (%d), switching to CPU until restart\n", w->name, rc);
+        return 0;
     }
-    return !rc;
+    return 1;
 }
 #endif

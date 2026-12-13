@@ -2,8 +2,13 @@
 Description=BitCPM4 K230 GNNE server
 After=local-fs.target
 Conflicts=k230-llm.service
+StartLimitIntervalSec=120
+StartLimitBurst=3
 
 [Service]
+Restart=on-failure
+RestartSec=5s
+RestartPreventExitStatus=91 92 94
 WorkingDirectory=/opt/k230-llm/gnne
 Environment=BITCPM_GNNE=1
 CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_SYS_RAWIO

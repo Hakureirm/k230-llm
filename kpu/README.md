@@ -23,8 +23,8 @@ size. Do not load adapters or change models with this build.
   together and accumulates their independently scaled results on the CPU.
 * `runtime.c` keeps weights and programs in MMZ. At startup it compares
   the decode and prefill paths for 169 projections with a deterministic
-  activation. A mismatch stops startup. This checks kernel consistency,
-  not accuracy against the original CPU model.
+  activation and tests one tile per prefill format at 9, 17, 33 and 65 rows.
+  A mismatch stops startup. These checks measure kernel consistency only.
 * `attention.inc` uses 32-position blocks, online softmax and grouped KV
   reuse for the supported FP16 cache layout. Other shapes use GGML attention.
 
@@ -99,6 +99,13 @@ Check for `GNNE verified all 169 projections` and wait for `/health` to return
 OK. The first startup includes file verification and MMZ allocation. The
 service conflicts with `k230-llm.service`. Stop it with
 `systemctl stop k230-gnne` before resuming CPU inference.
+
+GNNE can clamp an overflowing dot product to ±65504. A projection error
+(including a possible clamp) makes GGML recompute the operation on CPU
+and skip GNNE until restart. Earlier tokens and KV state are retained.
+The service retries failed starts and crashes up to three starts per
+120 seconds. Account, library-load and privilege-drop errors (91, 92, 94)
+require manual intervention.
 
 ## Smoke test
 

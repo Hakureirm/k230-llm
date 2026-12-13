@@ -109,6 +109,9 @@ static int execute(Program p) {
     return gnne_get_status().bits.exception_status;
 }
 
+// The activation table clamps overflow to +/-65504. Treat both finite
+// endpoints as possible saturation, in addition to rejecting Inf and NaN.
+enum { GNNE_CLAMP = 0x7bff };
 static float fp[65536];
 #include <riscv_vector.h>
 
@@ -120,7 +123,7 @@ static int unpack(const uint16_t *v, float *o, const float *s, float gain, int n
         size_t vl = __riscv_vsetvl_e16m2(n - i);
         vuint16m2_t h = __riscv_vle16_v_u16m2(v + i, vl);
         vuint16m2_t mag = __riscv_vand_vx_u16m2(h, 32767, vl);
-        if (__riscv_vfirst_m_b8(__riscv_vmsgeu_vx_u16m2_b8(mag, 31743, vl), vl) >= 0)
+        if (__riscv_vfirst_m_b8(__riscv_vmsgeu_vx_u16m2_b8(mag, GNNE_CLAMP, vl), vl) >= 0)
             return -21;
         if (__riscv_vfirst_m_b8(
                 __riscv_vmsltu_vx_u16m2_b8(__riscv_vsub_vx_u16m2(mag, 1, vl), 1023, vl), vl) >= 0) {
@@ -209,7 +212,7 @@ static int prompt(Matrix m, int n, const uint8_t *q, float *out) {
                 for (int r = 0; r < rows; r++)
                     for (int i = 0; i < tile; i++) {
                         uint16_t v = ((uint16_t *)result)[i * width + r];
-                        if ((v & 32767) >= 31743)
+                        if ((v & 32767) >= GNNE_CLAMP)
                             return 1;
                         out[(start + r) * m.N + base + i] +=
                             fp[v] * gain[r] * m.scales[group * m.N + base + i];
@@ -247,7 +250,7 @@ static int decode(Matrix m, Program p, int tiles, const uint8_t *q, float *out) 
                 for (int i = 0; i < 1024; i++) {
                     int ix = part * 1024 + i;
                     uint16_t v = ((uint16_t *)result)[ix];
-                    if ((v & 32767) >= 31743)
+                    if ((v & 32767) >= GNNE_CLAMP)
                         return 1;
                     out[i] += fp[v] * gain[part] * m.scales[ix];
                 }
@@ -325,7 +328,26 @@ static int self_test(void) {
             return 1;
         }
     }
-    fprintf(stderr, "GNNE verified all 169 projections\n");
+    // Exercise the wider prefill programs on one tile of each format.
+    static uint8_t rows[65 * 1088];
+    for (int r = 0; r < 65; r++)
+        memcpy(rows + r * 1088, q + (r % 2) * 1088, 1088);
+    const int ids[] = {0, 2, 121}; // INT4/128, INT4/512, INT6/512
+    for (int i = 0; i < 3; i++) {
+        Matrix m = model[ids[i]];
+        m.N = i == 0 ? 128 : 512;
+        if (prompt(m, 2, rows, a))
+            return 1;
+        for (int width = 8; width <= 64; width *= 2) {
+            int n = width + 1;
+            if (prompt(m, n, rows, b))
+                return 1;
+            for (int r = 0; r < n; r++)
+                if (memcmp(a + (r % 2) * m.N, b + r * m.N, m.N * sizeof(float)))
+                    return 1;
+        }
+    }
+    fprintf(stderr, "GNNE verified all 169 projections and prefill widths\n");
     return 0;
 }
 
@@ -344,8 +366,8 @@ int native_init(void) {
     uint16_t act[224] = {0};
     for (int i = 0; i < 224; i += 7) {
         act[i] = act[i + 1] = 0x3c00;
-        act[i + 4] = 0xfbff;
-        act[i + 5] = 0x7bff;
+        act[i + 4] = 0x8000 | GNNE_CLAMP;
+        act[i + 5] = GNNE_CLAMP;
     }
     put(0x3000, (void *)act, sizeof act);
     FILE *f = fopen("weights.bin", "rb");
