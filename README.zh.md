@@ -4,6 +4,8 @@
 
 **[English →](README.md)**
 
+如果你的 K230 运行 Ubuntu 并提供 GNNE 和 MMZ 设备，可试用 [BitCPM4 CPU/KPU 混合推理后端](kpu/README.md)。下面的纯 CPU 部署流程保持不变。
+
 ## 这是什么
 
 本项目在 **01Studio CanMV-K230**(仅 **1GB 内存**)开发板上,用 [**llama.cpp**](https://github.com/ggml-org/llama.cpp)(交叉编译、开启 RISC-V 向量扩展 RVV)跑起了 [**BitCPM4-0.5B**](https://huggingface.co/openbmb/BitCPM-CANN-0.5B-gguf)——一个由面壁智能/OpenBMB 发布的三值量化(权重只取 `{-1, 0, +1}` 三个值,约 1.58 比特/权重)0.5B 大模型。

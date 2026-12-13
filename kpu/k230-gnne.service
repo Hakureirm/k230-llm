@@ -1,0 +1,18 @@
+[Unit]
+Description=BitCPM4 K230 GNNE server
+After=local-fs.target
+Conflicts=k230-llm.service
+
+[Service]
+WorkingDirectory=/opt/k230-llm/gnne
+Environment=BITCPM_GNNE=1
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_SYS_RAWIO
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ExecStartPre=/usr/bin/sha256sum --quiet -c manifest.sha256
+ExecStart=/opt/k230-llm/gnne/llama-server -m /opt/k230-llm/bitcpm4-0.5b-q4_0.gguf --host 127.0.0.1 --port 8080 -t 1 -tb 1 -c 2048 -np 1 --path /opt/k230-llm/webui --alias bitcpm4-0.5b --no-warmup -fa on -ctk f16 -ctv f16
+
+[Install]
+WantedBy=multi-user.target
